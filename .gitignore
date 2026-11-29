@@ -10,6 +10,9 @@
 /sable_rapier/src/main/rust/target
 /sable_rapier/src/main/rust/flamegraph.svg
 
+# Extracted binaries
+/sable_rapier/src/main/resources/natives/sable_rapier/sable_rapier_binaries
+
 # C# - Sharp
 /common/src/main/csharp/*/bin/
 /common/src/main/csharp/*/obj/
@@ -121,6 +124,8 @@ gradle-app.setting
 .gradletasknamecache
 
 **/build/
+**/.eclipse/
+**/bin/
 
 # Common working directory
 run/

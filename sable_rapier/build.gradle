@@ -18,6 +18,10 @@ def mac(arch) {
     [triple: "${arch}-apple-darwin", suffix: "", arch: arch, os: "macos", ext: "dylib", lib: true]
 }
 
+def ios(arch) {
+    [triple: "${arch}-apple-ios", suffix: "", arch: arch, os: "ios", ext: "dylib", lib: true]
+}
+
 def linux(arch) {
     [triple: "${arch}-unknown-linux-gnu", suffix: ".2.17", arch: arch, os: "linux", ext: "so", lib: true]
 }
@@ -33,6 +37,7 @@ def windows(arch) {
 def supportedTargets = [
         mac("x86_64"),
         mac("aarch64"),
+        ios("aarch64"),
         linux("x86_64"),
         linux("aarch64"),
         windows("x86_64"),

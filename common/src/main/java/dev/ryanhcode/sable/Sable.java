@@ -10,6 +10,7 @@ import dev.ryanhcode.sable.index.SableTags;
 import dev.ryanhcode.sable.network.tcp.SableTCPPackets;
 import dev.ryanhcode.sable.physics.config.block_properties.PhysicsBlockPropertiesDefinitionLoader;
 import dev.ryanhcode.sable.physics.config.block_properties.PhysicsBlockPropertyTypes;
+import dev.ryanhcode.sable.platform.SableLoaderPlatform;
 import dev.ryanhcode.sable.sublevel.system.SubLevelPhysicsSystem;
 import dev.ryanhcode.sable.sublevel.system.SubLevelTrackingSystem;
 import dev.ryanhcode.sable.sublevel.tracking_points.SubLevelTrackingPointObserver;
@@ -20,6 +21,8 @@ import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.ApiStatus;
 import org.slf4j.Logger;
 
+import java.io.IOException;
+import java.nio.file.Path;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.List;
@@ -34,6 +37,8 @@ public final class Sable {
     public static final Logger LOGGER = LogUtils.getLogger();
     public static final ActiveSableCompanion HELPER = (ActiveSableCompanion) SableCompanion.INSTANCE;
 
+    private static final String IOS_NATIVE_NAME = "sable_rapier_aarch64_ios.dylib";
+
     @ApiStatus.Internal
     public static void init() {
         SableTCPPackets.init();
@@ -42,7 +47,48 @@ public final class Sable {
         ForceGroups.register();
 
         LOGGER.info("{} loaded!", MOD_NAME);
+        logIOSNativeHints();
     }
+
+    /**
+     * Logs the working directory and, when running inside an iOS app sandbox, the guessed LiveContainer directory
+     * and the suggested tweak path for the iOS native.
+     */
+    private static void logIOSNativeHints() {
+        try {
+            final Path gameDir = SableLoaderPlatform.INSTANCE.getGameDirectory();
+            final String userDir = System.getProperty("user.dir", "unknown");
+            LOGGER.info("Working directory: {} (game directory: {})", userDir, gameDir != null ? gameDir.toAbsolutePath() : "unknown");
+
+            final Path base = gameDir != null ? gameDir : Path.of(userDir);
+            String resolved;
+            try {
+                resolved = base.toRealPath().toString();
+            } catch (final IOException e) {
+                resolved = base.toAbsolutePath().normalize().toString();
+            }
+            if (resolved.startsWith("/var/")) {
+                resolved = "/private" + resolved;
+            }
+
+            final String marker = "/Containers/Data/Application/";
+            final int markerIndex = resolved.indexOf(marker);
+            if (markerIndex < 0) {
+                return;
+            }
+            final int uuidEnd = resolved.indexOf('/', markerIndex + marker.length());
+            if (uuidEnd < 0 || !resolved.startsWith("/Documents/", uuidEnd)) {
+                return;
+            }
+
+            final String liveContainerDir = resolved.substring(0, uuidEnd + "/Documents/".length());
+            LOGGER.info("Guessed LiveContainer directory: {}", liveContainerDir);
+            LOGGER.info("Suggested tweak path for the iOS native: {}Tweaks/Sable/{}", liveContainerDir, IOS_NATIVE_NAME);
+        } catch (final Throwable t) {
+            LOGGER.warn("Could not determine iOS native path hints", t);
+        }
+    }
+
     /**
      * @param path the path to the resource
      * @return a {@link ResourceLocation} with a {@link Sable#MOD_ID} namespace

@@ -59,29 +59,70 @@ public final class Rapier3D {
         return fallbackDir;
     }
 
+    private static boolean isIOS() {
+        // Manual override, e.g. -Dsable.platform=ios in the launcher's custom JVM flags
+        final String override = System.getProperty("sable.platform");
+        if (override != null) {
+            return override.equalsIgnoreCase("ios");
+        }
+
+        // The JVM reports os.name "Mac OS X" on iOS, so detect the iOS app sandbox path instead
+        final String[] paths = {
+                NATIVE_DIR.toAbsolutePath().toString(),
+                System.getProperty("user.home", ""),
+                System.getProperty("user.dir", "")
+        };
+        for (final String path : paths) {
+            if (path.contains("/var/mobile/Containers/")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static String getNativeName() {
         final String arch;
-        if (System.getProperty("os.arch").equals("arm") || System.getProperty("os.arch").startsWith("aarch64")) {
+        final String osArch = System.getProperty("os.arch").toLowerCase();
+
+        if (osArch.equals("arm") || osArch.startsWith("aarch64") || osArch.equals("arm64")) {
             arch = "aarch64";
         } else {
             arch = "x86_64";
         }
 
         final OS os = Util.getPlatform();
+
         if (os == OS.WINDOWS) {
             return LIB_NAME + "_" + arch + "_windows.dll";
+        } else if (isIOS()) {
+            return LIB_NAME + "_" + arch + "_ios.dylib";
         } else if (os == OS.OSX) {
             return LIB_NAME + "_" + arch + "_macos.dylib";
         } else {
             if (os != OS.LINUX) {
-                Sable.LOGGER.error("Unknown platform '{}' detected, sable will attempt to use linux natives, this may or may not work.", System.getProperty("os.name"));
+                Sable.LOGGER.error(
+                        "Unknown platform '{}' detected, sable will attempt to use linux natives, this may or may not work.",
+                        System.getProperty("os.name"));
             }
             return LIB_NAME + "_" + arch + "_linux.so";
         }
     }
 
+
     private static void loadLibrary() {
         try (final InputStream is = Rapier3D.class.getResourceAsStream("/natives/" + LIB_NAME + "/" + LIB_ZIP_NAME)) {
+            // Optional override, e.g. -Dsable.natives.path=/path/to/sable_rapier.lib
+            final String overridePath = System.getProperty("sable.natives.path");
+            if (overridePath != null && !overridePath.isBlank()) {
+                final Path overrideFile = Paths.get(overridePath.trim());
+                if (!Files.isRegularFile(overrideFile)) {
+                    throw new FileNotFoundException(overrideFile.toAbsolutePath().toString());
+                }
+                Sable.LOGGER.info("Loading Sable Rapier native from sable.natives.path {}", overrideFile.toAbsolutePath());
+                System.load(overrideFile.toAbsolutePath().toString());
+                return;
+            }
+
             if (is == null) {
                 throw new FileNotFoundException(LIB_ZIP_NAME);
             }
@@ -118,6 +159,7 @@ public final class Rapier3D {
             final CrashReportCategory category = crashReport.addCategory("Natives");
             category.setDetail("Name", Rapier3D.NATIVE_NAME);
             category.setDetail("Native Directory", Rapier3D.NATIVE_DIR);
+            category.setDetail("Native Override Path", System.getProperty("sable.natives.path", "not set"));
             throw new ReportedException(crashReport);
         }
     }
