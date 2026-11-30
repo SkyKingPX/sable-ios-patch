@@ -21,31 +21,16 @@ This section documents the process to build your own sable_rapier_aarch64_ios.dy
 
 > Note: You can execute the commands from step 3 and 4 after the initial setup to update rust and dependencies
 
-## 1. Build & Sign binary
+## 1. Build the library
 1. Run `cargo build --release --target aarch64-apple-ios -p sable_rapier`
 2. Rename the built `libsable_rapier.dylib` to `sable_rapier_aarch64_ios.dylib`
-3. Signing can be done on both macOS and Linux:
-
-### macOS
-1. Sign the dylib:
-`codesign --force -s - sable_rapier_aarch64_ios.dylib`
-2. Verify that it was signed:
-`codesign -dv --verbose=4 sable_rapier_aarch64_ios.dylib`
-
-### Linux
-1. Install apple-codesign:
-`cargo install apple-codesign`
-2. Sign the dylib:
-`rcodesign sign sable_rapier_aarch64_ios.dylib`
-3. Verify that it was signed:
-`rcodesign print-signature-info sable_rapier_aarch64_ios.dylib`
 
 ## 2. Incude Sable Natives
 In some scenarios, only having the built dylib won't work. The more reliable way is to build the entire sable mod jar with the additional iOS library. This fork already contains a patch in Rapier3D.java to differentiate between iOS and macOS.
 
 1. Navigate to `/sable_rapier/src/main/resources/natives/sable_rapier/`
 2. Decompress and unzip the existing `sable_rapier_binaries.zip.l4z` using `lz4 -d sable_rapier_binaries.zip.l4z sable_rapier_binaries.zip && unzip sable_rapier_binaries.zip -d sable_rapier_binaries`
-3. Move your built **and signed** iOS dylib into the newly created `sable_rapier_binaries` directory
+3. Move your built iOS dylib into the newly created `sable_rapier_binaries` directory
 4. Repack the zip using `rm -f sable_rapier_binaries.zip && cd sable_rapier_binaries && zip -r ../sable_rapier_binaries.zip . && cd ..`
 5. Compress the zip back to l4z using `rm -f sable_rapier_binaries.zip.l4z && lz4 -f sable_rapier_binaries.zip sable_rapier_binaries.zip.l4z`
 6. Finally, build the mod by navigating back to the repo root and executing `./gradlew build`. The built jars will appear in `fabric/build/libs` and `neoforge/build/libs`
