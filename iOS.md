@@ -4,7 +4,30 @@ This section documents the process to build your own sable_rapier_aarch64_ios.dy
 > It is not necessary to follow all of those steps! I've already done all of the work for you.
 > You can skip to step 3 if you're not a developer or don't want to build everything yourself.
 
-## Requirements
+## The problem
+The first issue with Sable is that it ships with system libraries for its physics engine (a fork of Rapier). In combination with the issue that it detects the operating system on iOS devices as "Mac OS X" and the previously mentioned one, it tries to load load that macOS system library on your device which is a) not signed and b) compiled for macOS, so it might not even work in the first place, as you can see on the image below:
+
+<img alt="Library load error" src=".github/images/library-load-error.jpg" width="50%"/>
+
+In my first fix I have just provided the compiled iOS library which is built against the iOS SDK. Problem a) didn't come to my mind until iOS 27 released. A workaround to still load unsigned libraries had been patched, so now the Amethyst launcher was unable to load it anyway:
+`[DyldLVBypass] Hook disabled! Loading unsigned dylib will cause code signature error.`
+
+That leads to this Sable error:
+```log
+[Server thread/ERROR] [de.ry.sa.Sable/]: Sable has failed to load the natives needed for its Rapier pipeline. Please report with system details and logs to https://github.com/ryanhcode/sable/issues
+java.lang.UnsatisfiedLinkError: /private/var/mobile/Containers/Data/Application/610C235B-16A6-4E3D-ACA1-58C518063A41/Documents/Data/Application/22069A45-D7ED-4780-BAC6-CB1279CC570D/Documents/instances/default/.sable/natives/sable_rapier_aarch64_macos.dylib: dlopen(/private/var/mobile/Containers/Data/Application/610C235B-16A6-4E3D-ACA1-58C518063A41/Documents/Data/Application/22069A45-D7ED-4780-BAC6-CB1279CC570D/Documents/instances/default/.sable/natives/sable_rapier_aarch64_macos.dylib, 0x0001): tried: '/private/var/mobile/Containers/Data/Application/610C235B-16A6-4E3D-ACA1-58C518063A41/Documents/Data/Application/22069A45-D7ED-4780-BAC6-CB1279CC570D/Documents/instances/default/.sable/natives/sable_rapier_aarch64_macos.dylib' (code signature invalid in <2034C9DD-F2A5-3DB3-8C18-48CB8DC9C8CD> '/private/var/mobile/Containers/Data/Application/610C235B-16A6-4E3D-ACA1-58C518063A41/Documents/Data/Application/22069A45-D7ED-4780-BAC6-CB1279CC570D/Documents/instances/default/.sable/natives/sable_rapier_aarch64_macos.dylib' (errno=1) sliceOffset=0x0000
+```
+
+To fix that, I tried to sign the library first but later I found out that even if I would be able to sign it, it would still appear as unsigned to other devices. The next idea was "abusing" LiveContainers "Tweaks" feature, which still worked on iOS 27.
+
+However, Sable extracts the library it wants to use into the game directory and uses that instead. 
+This led to me patching the `Rapier3D` class to allow loading a custom library from your device and the `Sable` class to help users identify the path of the library on their device as iOS doesn't offer a simple "copy path" option.
+
+And that's it! Now you can load a custom library that was built with the correct SDK and automatically signed by LiveContainer.
+
+> If you're an experienced Apple developer and think that this could've been solved in a better was, feel free to leave feedback. I'm trying to get into Apple development, however this is my first attempt so far.
+
+## Build Requirements
 * A MacOS machine (or a VM, using for example reims-vgpu)
 * An Apple Developer license (free)
 * XCode and XCode Command line tools installed
@@ -46,7 +69,7 @@ In some scenarios, only having the built dylib won't work. The more reliable way
 1. Put the patched Sable mod JAR into your instances' mods directory
 2. Launch the game and try to open a world (You will crash)
 3. In the crash log, look for those log lines:
-```
+```log
 [13:05:53] [modloading-worker-0/INFO] [de.ry.sa.Sable/]: Working directory: /var/mobile/Containers/Data/Application/B4B2AFF7-3B0B-4870-8D59-55125ED21227/Documents/Data/Application/22069A45-D7ED-4780-BAC6-CB1279CC570D/Documents/instances/default (game directory: /var/mobile/Containers/Data/Application/B4B2AFF7-3B0B-4870-8D59-55125ED21227/Documents/Data/Application/22069A45-D7ED-4780-BAC6-CB1279CC570D/Documents/instances/default)
 [13:05:53] [modloading-worker-0/INFO] [de.ry.sa.Sable/]: Guessed LiveContainer directory: /private/var/mobile/Containers/Data/Application/B4B2AFF7-3B0B-4870-8D59-55125ED21227/Documents/
 [13:05:53] [modloading-worker-0/INFO] [de.ry.sa.Sable/]: Suggested tweak path for the iOS native: /private/var/mobile/Containers/Data/Application/B4B2AFF7-3B0B-4870-8D59-55125ED21227/Documents/Tweaks/Sable/sable_rapier_aarch64_ios.dylib
